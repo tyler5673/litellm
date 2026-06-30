@@ -31,21 +31,24 @@ class JsonSchema(BaseModel):
 
 class GeminiHeaders(Headers):
     x_goog_api_key: str = Field(serialization_alias="x-goog-api-key")
-    content_type: str = Field(
-        default="application/json", serialization_alias="Content-Type"
-    )
+    content_type: str = Field(default="application/json", serialization_alias="Content-Type")
     tags: str | None = None
 
 
 class AnthropicHeaders(Headers):
     x_api_key: str = Field(serialization_alias="x-api-key")
-    anthropic_version: str = Field(
-        default="2023-06-01", serialization_alias="anthropic-version"
-    )
-    content_type: str = Field(
-        default="application/json", serialization_alias="Content-Type"
-    )
+    anthropic_version: str = Field(default="2023-06-01", serialization_alias="anthropic-version")
+    content_type: str = Field(default="application/json", serialization_alias="Content-Type")
     tags: str | None = None
+
+
+class VertexHeaders(Headers):
+    # x-litellm-api-key carries the litellm virtual key (proxy auth + spend
+    # attribution); Authorization carries the Google access token the proxy forwards
+    # to Vertex, mirroring how the vertexai SDK splits the two.
+    x_litellm_api_key: str = Field(serialization_alias="x-litellm-api-key")
+    authorization: str = Field(serialization_alias="Authorization")
+    content_type: str = Field(default="application/json", serialization_alias="Content-Type")
 
 
 class AltSseParams(BaseModel):
@@ -68,9 +71,7 @@ class GeminiFunctionDeclaration(BaseModel):
 
 
 class GeminiTool(BaseModel):
-    function_declarations: list[GeminiFunctionDeclaration] = Field(
-        serialization_alias="functionDeclarations"
-    )
+    function_declarations: list[GeminiFunctionDeclaration] = Field(serialization_alias="functionDeclarations")
 
 
 class GeminiGenerateBody(BaseModel):
@@ -114,22 +115,34 @@ class PassthroughClient:
         return self.gateway.transport.send(
             f"/gemini/v1beta/models/{model}:generateContent",
             headers=GeminiHeaders(x_goog_api_key=key, tags=_tags_header(tags)),
-            json=GeminiGenerateBody(
-                contents=[GeminiContent(parts=[GeminiPart(text=text)])], tools=tools
-            ),
+            json=GeminiGenerateBody(contents=[GeminiContent(parts=[GeminiPart(text=text)])], tools=tools),
         )
 
-    def gemini_stream(
-        self, key: str, model: str, text: str, *, tags: list[str] | None = None
-    ) -> StreamingResponse:
+    def gemini_stream(self, key: str, model: str, text: str, *, tags: list[str] | None = None) -> StreamingResponse:
         return self.gateway.transport.send(
             f"/gemini/v1beta/models/{model}:streamGenerateContent",
             headers=GeminiHeaders(x_goog_api_key=key, tags=_tags_header(tags)),
-            json=GeminiGenerateBody(
-                contents=[GeminiContent(parts=[GeminiPart(text=text)])]
-            ),
+            json=GeminiGenerateBody(contents=[GeminiContent(parts=[GeminiPart(text=text)])]),
             params=AltSseParams(),
             stream=True,
+        )
+
+    # ---- Vertex AI native passthrough (/vertex_ai/v1/projects/...) -------
+
+    def vertex_generate(
+        self,
+        key: str,
+        access_token: str,
+        project: str,
+        location: str,
+        model: str,
+        text: str,
+    ) -> StreamingResponse:
+        path = f"/vertex_ai/v1/projects/{project}/locations/{location}/publishers/google/models/{model}:generateContent"
+        return self.gateway.transport.send(
+            path,
+            headers=VertexHeaders(x_litellm_api_key=key, authorization=f"Bearer {access_token}"),
+            json=GeminiGenerateBody(contents=[GeminiContent(parts=[GeminiPart(text=text)])]),
         )
 
     # ---- Anthropic native passthrough (/anthropic/v1/messages) ----------
