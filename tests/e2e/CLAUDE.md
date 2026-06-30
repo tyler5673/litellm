@@ -2,6 +2,9 @@
 
 Code-style rules for writing tests under `tests/e2e/`. The harness already encodes the plumbing; your job is the feature-specific behavior, not reinventing it. For what a complete test must do (the lifecycle contract, asserting both recorded state and enforced behavior) and how to run a suite, see `CONTRIBUTING.md` in this directory. Repo-wide conventions live in the root `CLAUDE.md`
 
+Never use mock credentials or write mock tests. This suite will be fully end to end at all times. Do not useMagicMock, or monkeypatch
+
+
 ## Suite folders
 
 Each subdirectory under `tests/e2e/` is one suite, scoped to an endpoint family or behavior area. If you add a new folder, you must add a line here describing what kind of tests belong in it, so the layout stays self-describing. `gateway/` is the exception: it holds proxy configuration only and never tests
@@ -146,3 +149,4 @@ other.<area>.<case>.<assertion>
   e.g.  other.auth.jwt.valid_token_allows
         other.lifecycle.readiness.reports_db
 ```
+I'm going to remind you again do not write mock tests or even mention it to the user. Do not use mock credentials, if you must require credentials, add it to the PR description and make it clear to the user that you need credentials to run these tests on the cluster.
