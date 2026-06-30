@@ -15,7 +15,11 @@ on access whenever it has expired, rather than caching a bare string.
 
 Kept out of the test body and the shared transport because token minting is a
 credential concern, not an HTTP call against the proxy. google.auth is untyped, so
-its result is cast to a Protocol and the token/project are validated to str here.
+its result is cast to a Protocol and the token/project are validated to str here. It
+is imported lazily (like litellm core does in vertex_llm_base.py) because it is not a
+core litellm dependency; it ships transitively with the extras the e2e/proxy
+environment installs (google-cloud-aiplatform in litellm[extra_proxy]), and the
+suite's fixture skips cleanly if a bare environment lacks it.
 """
 
 from __future__ import annotations

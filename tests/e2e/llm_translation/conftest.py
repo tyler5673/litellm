@@ -28,6 +28,11 @@ def vertex_credentials() -> VertexCredentials:
     a 401 from a token frozen at session start."""
     try:
         return mint_vertex_credentials()
+    except ImportError as exc:
+        # google-auth is not a core litellm dep; it ships transitively with the
+        # extras the e2e/proxy environment installs (google-cloud-aiplatform in
+        # litellm[extra_proxy]). Skip clearly if a bare environment lacks it.
+        pytest.skip(f"google-auth not installed; install litellm[extra_proxy]: {exc}")
     except Exception as exc:  # noqa: BLE001 - any ADC failure is the same skip reason
         pytest.skip(
             "Vertex credentials unavailable; run `gcloud auth application-default "
