@@ -18,9 +18,14 @@ def client() -> PassthroughClient:
 
 @pytest.fixture(scope="session")
 def vertex_credentials() -> VertexCredentials:
-    """A Vertex access token + project for the passthrough suite, or a skip when ADC
-    is not configured. Missing credentials are an environment gap, not a behavior
-    failure, so they skip like a missing provider key would."""
+    """Vertex credentials for the passthrough suite, or a skip when ADC is not
+    configured. Missing credentials are an environment gap, not a behavior failure, so
+    they skip like a missing provider key would.
+
+    Safe to mint once per session even though a Google access token expires (~1h): the
+    returned VertexCredentials holds the live ADC credential and re-mints the token on
+    access (`access_token`) once it goes stale, so a test late in a slow run can't get
+    a 401 from a token frozen at session start."""
     try:
         return mint_vertex_credentials()
     except Exception as exc:  # noqa: BLE001 - any ADC failure is the same skip reason

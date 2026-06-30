@@ -78,3 +78,34 @@ class TestVertexPassthroughSpendTracking:
         row = _costed_row(client, result.call_id)
         assert row.custom_llm_provider == "vertex_ai", f"passthrough spend logged under the wrong provider: {row}"
         assert "gemini" in (row.model or ""), f"unexpected model in spend log: {row}"
+
+    def test_expired_token_is_reminted_for_real_and_still_bills(
+        self,
+        client: PassthroughClient,
+        scoped_key: str,
+        vertex_credentials: VertexCredentials,
+    ) -> None:
+        """The freshness guard, proven end to end against real Google + Vertex, not a
+        fake. `invalidate()` drops the cached token to reproduce the state a ~1h expiry
+        produces (is_valid -> False) without waiting an hour; reading access_token then
+        performs a real ADC token fetch against Google, and that re-minted token still
+        has to drive a real, billed Vertex pass-through call."""
+        assert vertex_credentials.is_valid(), "fixture handed out an already-stale token"
+        vertex_credentials.invalidate()
+        assert not vertex_credentials.is_valid(), "invalidate did not clear the token"
+
+        result = client.vertex_generate(
+            key=scoped_key,
+            access_token=vertex_credentials.access_token,  # real Google refresh happens here
+            project=vertex_credentials.project,
+            location=VERTEX_LOCATION,
+            model=VERTEX_MODEL,
+            text=f"reply with one word {unique_marker()}",
+        )
+        assert vertex_credentials.is_valid(), "stale token was not re-minted on access"
+        require_successful_call(result)
+        assert '"candidates"' in result.body, f"vertex passthrough returned no candidates: {result.body[:300]}"
+
+        row = _costed_row(client, result.call_id)
+        assert row.custom_llm_provider == "vertex_ai", f"passthrough spend logged under the wrong provider: {row}"
+        assert "gemini" in (row.model or ""), f"unexpected model in spend log: {row}"
