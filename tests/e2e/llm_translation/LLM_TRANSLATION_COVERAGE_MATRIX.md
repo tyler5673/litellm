@@ -61,13 +61,18 @@ most likely to silently break and the one a mock can't prove works.
 | `test_anthropic_passthrough_streaming_logs_cost` | anthropic native, stream, cost |
 | `test_anthropic_passthrough_tool_call_logs_cost` | anthropic native, tool call, cost |
 | `test_vertex_passthrough_nonstreaming_logs_cost` | vertex_ai native, non-stream, cost |
+| `test_expired_token_is_reminted_for_real_and_still_bills` | vertex_ai ADC token refresh-on-expiry, end to end |
+| `test_add_vertex_model_via_management_endpoint_is_usable_and_costed` | vertex_ai deployment added via /model/new, usable + costed |
 
-The Vertex test differs from the gemini/anthropic ones in auth: it mints a Google
-access token from ADC and passes it as `Authorization` for the upstream call, with
-the litellm virtual key in `x-litellm-api-key`. It pins the call to a region the
-gateway config declares no vertex deployment for, so the proxy forwards that token
-through (the path the vertexai SDK would hit) rather than minting its own. See
-`vertex_auth.py` for the token helper.
+The Vertex tests live in `test_vertex_passthrough_e2e.py`, which holds everything
+Vertex: the ADC credential helper, the passthrough spend test, the token-freshness
+test, and the model-management add. Auth differs from the gemini/anthropic
+passthrough: it mints a Google access token from ADC and passes it as `Authorization`
+for the upstream call, with the litellm virtual key in `x-litellm-api-key`, pinning a
+region the gateway config declares no vertex deployment for so the proxy forwards that
+token through (the path the vertexai SDK would hit) rather than minting its own. The
+credential re-mints the token on access once it expires, and the model-management test
+registers a vertex_ai deployment at runtime and proves it is usable and costed.
 
 ## Gaps
 
